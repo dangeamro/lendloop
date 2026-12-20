@@ -23,17 +23,29 @@ reporting.
 
 ## Architecture
 
-```
-Next.js (App Router, Clerk)
-  |  authenticated Convex queries/mutations
-  v
-Convex (schema, RBAC, HTTP endpoints, scheduled internal actions)
-  |  signed JSON (HMAC-SHA256, X-LendLoop-Signature)
-  v
-n8n (self-hosted)
-  |  signed GET /n8n/overdue-loans and signed POST /n8n/reminder-sent
-  v
-Convex HTTP actions (HMAC-verified)
+```mermaid
+flowchart TD
+  subgraph Client["Browser"]
+    UI["Next.js App Router<br/>Dashboard, Browse Tools, My Listings"]
+    ClerkClient["ClerkProvider<br/>Clerk JWT"]
+  end
+
+  Clerk["Clerk Auth<br/>Identity, sessions, JWTs"]
+  Convex["Convex<br/>Schema, queries, mutations, scheduler"]
+  N8N["n8n (self-hosted)<br/>Notifications, reminders, errors"]
+
+  Clerk --> ClerkClient
+  ClerkClient -->|"Clerk session JWT"| UI
+  UI -->|"authenticated queries/mutations<br/>RBAC + server-side validation"| Convex
+  Convex -->|"public read: id, name, category only"| UI
+
+  Convex -->|"HMAC-SHA256 signed POST<br/>X-LendLoop-Signature"| N8N
+  N8N -->|"HMAC-SHA256 signed GET /n8n/overdue-loans<br/>timestamp + signature"| Convex
+  N8N -->|"HMAC-SHA256 signed POST /n8n/reminder-sent<br/>idempotency key"| Convex
+
+  Convex -->|"scheduled internal action"| Notify["Notify n8n<br/>requested / approved / declined / returned"]
+  Notify --> N8N
+  N8N -->|"log or mock notification"| Notify
 ```
 
 Key flows:
@@ -163,6 +175,23 @@ npm run dev
 Open <http://localhost:3000>, sign in, and open the dashboard. The first user
 becomes an admin for local testing (see production notes).
 
+## Running Tests
+
+The unit suite uses [Vitest](https://vitest.dev/) and runs without a Convex
+deployment or Clerk account. It covers HMAC signing and verification, tampered
+payloads, timestamp expiry, timing-safe comparison, RBAC and ownership checks,
+and server-side input/date validation.
+
+```bash
+npm test
+```
+
+For watch mode:
+
+```bash
+npm run test:watch
+```
+
 ## Environment variables
 
 | Variable | Used by | Purpose |
@@ -191,15 +220,26 @@ only.
   access server-side. Users can only edit/delete their own tools; only lenders
   can approve/decline/mark loans returned; admin-only functions call
   `requireAdmin`. Clients cannot supply a trusted user ID.
-- **Stripped public tool list.** The public `tools.listPublic` query returns only
-  `_id`, `name`, and `category` — no owner names, emails, or other details.
-  Authenticated browsing uses `tools.listAll`, which adds owner name and trusted
-  status for the dashboard.
+- **Stripped public tool list.** The public `tools.listPublic` query returns
+  only `_id`, `name`, and `category` through `toPublicTool`, which explicitly
+  constructs the object instead of spreading a tool document. It never exposes
+  `ownerId`, owner names, emails, `clerkId`, trust status, condition,
+  description, status, or timestamps. Tests assert the exact projection and
+  that borrowed tools are excluded. Authenticated browsing uses
+  `tools.listAll`, which adds owner name and trusted status for the dashboard.
+- **Server-side input validation.** Tool names and descriptions are trimmed
+  and capped (120/2000 characters), categories must be one of the known
+  values, and loan dates must be real `YYYY-MM-DD` calendar dates with
+  `endDate >= startDate`. New requests also reject overlapping pending or
+  approved bookings for the same tool. The n8n write-back endpoint validates
+  its JSON payload and rejects stale GET signatures (5-minute clock skew).
 - **Bidirectional HMAC-SHA256.** Convex → n8n signs the raw JSON with
   `X-LendLoop-Signature`. n8n → Convex signs the timestamped GET path and the
-  raw JSON POST body. Both sides verify with a timing-safe comparison and reject
-  invalid signatures with HTTP 401. Request notifications verify the exact raw
-  body (n8n Raw Body), not a re-serialized JSON object.
+  raw JSON POST body. Both sides verify with a constant-time byte comparison
+  and reject invalid signatures with HTTP 401. GET requests also carry an
+  `X-LendLoop-Timestamp` that must be within 5 minutes of the server clock.
+  Request notifications verify the exact raw body (n8n Raw Body), not a
+  re-serialized JSON object.
 - **Idempotent write-backs.** `/n8n/reminder-sent` and the internal
   `recordAutomationLog` use a unique idempotency key. Duplicate deliveries return
   `duplicate: true` and do not increment reminder counters twice. Reminder keys
@@ -232,5 +272,8 @@ only.
   plus backups for the n8n data volume and Convex deployment.
 - Restrict admin access, audit admin actions, and rate-limit public/authenticated
   endpoints. Configure Clerk/Convex production domains and JWT settings.
-- Run `npx tsc --noEmit` and `npm run build` in CI, and deploy Next.js and n8n
-  with persistent storage and health checks.
+- Run `npm test`, `npx tsc --noEmit`, `npm run lint`, and `npm run build` in
+  CI, and deploy Next.js and n8n with persistent storage and health checks.
+- Next.js 16 uses `proxy.ts` for the Clerk middleware (the former
+  `middleware.ts` convention is deprecated). The proxy performs the same
+  session refresh and does not change Clerk authentication.

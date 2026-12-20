@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useMutation, useQuery_experimental } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useToast } from "../Toast";
 import { QueryView } from "./QueryView";
 import type { AdminLoan, Listing, User } from "./types";
 import {
+  ConfirmDialog,
   EmptyState,
   ErrorNotice,
   StatusBadge,
@@ -30,19 +32,23 @@ export function AdminPanel() {
 
   const removeTool = useMutation(api.tools.remove);
   const setTrustedLender = useMutation(api.users.setTrustedLender);
+  const { showToast } = useToast();
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<Listing | null>(null);
 
-  async function handleRemoveTool(tool: Listing) {
-    if (!window.confirm(`Remove "${tool.name}"? This cannot be undone.`)) {
-      return;
-    }
+  async function confirmRemove() {
+    if (!pendingRemove) return;
 
+    const tool = pendingRemove;
     setBusyId(tool._id);
     setError(null);
+
     try {
       await removeTool({ toolId: tool._id });
+      setPendingRemove(null);
+      showToast("Listing removed.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -58,6 +64,7 @@ export function AdminPanel() {
         userId: user._id,
         isTrustedLender: !user.isTrustedLender,
       });
+      showToast("Lender trust updated.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -74,7 +81,13 @@ export function AdminPanel() {
         </p>
       </div>
 
-      {error && <ErrorNotice title="Admin action failed" message={error} />}
+      {error && (
+        <ErrorNotice
+          title="Admin action failed"
+          message={error}
+          onDismiss={() => setError(null)}
+        />
+      )}
 
       <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-zinc-900">All loans</h3>
@@ -147,7 +160,7 @@ export function AdminPanel() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleRemoveTool(tool)}
+                      onClick={() => setPendingRemove(tool)}
                       disabled={busyId === tool._id}
                       className="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                     >
@@ -223,6 +236,20 @@ export function AdminPanel() {
           }
         </QueryView>
       </div>
+
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        title="Remove listing?"
+        message={
+          pendingRemove
+            ? `Remove "${pendingRemove.name}"? This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Remove listing"
+        busy={pendingRemove !== null && busyId === pendingRemove._id}
+        onConfirm={confirmRemove}
+        onCancel={() => setPendingRemove(null)}
+      />
     </section>
   );
 }

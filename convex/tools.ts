@@ -1,6 +1,8 @@
 import { mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { assertOwnerOrAdmin, requireUser } from "./lib/rbac";
+import { normalizeToolInput } from "./lib/validation";
+import { toPublicTool } from "./lib/publicTools";
 
 // Public query: read-only, available tools only, NO owner details (data minimization)
 export const listPublic = query({
@@ -11,11 +13,7 @@ export const listPublic = query({
       .withIndex("by_status", (q) => q.eq("status", "available"))
       .collect();
 
-    return tools.map((t) => ({
-      _id: t._id,
-      name: t.name,
-      category: t.category,
-    }));
+    return tools.map(toPublicTool);
   },
 });
 
@@ -65,13 +63,16 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    const input = normalizeToolInput(args);
+    if (!input.ok) throw new ConvexError(input.error);
+
     const now = Date.now();
     return await ctx.db.insert("tools", {
       ownerId: user._id,
-      name: args.name.trim(),
-      category: args.category,
+      name: input.value.name,
+      category: input.value.category,
       condition: args.condition,
-      description: args.description.trim(),
+      description: input.value.description,
       status: "available",
       createdAt: now,
       updatedAt: now,
@@ -97,11 +98,14 @@ export const update = mutation({
       throw new ConvexError("Forbidden: You can only edit your own listings.");
     }
 
+    const input = normalizeToolInput(args);
+    if (!input.ok) throw new ConvexError(input.error);
+
     await ctx.db.patch(args.toolId, {
-      name: args.name.trim(),
-      category: args.category,
+      name: input.value.name,
+      category: input.value.category,
       condition: args.condition,
-      description: args.description.trim(),
+      description: input.value.description,
       updatedAt: Date.now(),
     });
   },

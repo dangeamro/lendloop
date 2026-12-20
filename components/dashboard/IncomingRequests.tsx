@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery_experimental } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useToast } from "../Toast";
 import { ActivityTimeline } from "./ActivityTimeline";
 import { QueryView } from "./QueryView";
 import type { LoanWithParties } from "./types";
@@ -20,6 +21,7 @@ export function IncomingRequests() {
     args: {},
   });
   const updateStatus = useMutation(api.loans.updateStatus);
+  const { showToast } = useToast();
 
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +35,13 @@ export function IncomingRequests() {
 
     try {
       await updateStatus({ loanId, status });
+      showToast(
+        status === "approved"
+          ? "Request approved."
+          : status === "declined"
+            ? "Request declined."
+            : "Loan marked as returned."
+      );
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -51,7 +60,13 @@ export function IncomingRequests() {
         </p>
       </div>
 
-      {error && <ErrorNotice title="Couldn't update request" message={error} />}
+      {error && (
+        <ErrorNotice
+          title="Couldn't update request"
+          message={error}
+          onDismiss={() => setError(null)}
+        />
+      )}
 
       <QueryView
         state={loans}

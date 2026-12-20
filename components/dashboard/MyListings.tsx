@@ -5,8 +5,11 @@ import { useMutation, useQuery_experimental } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { CATEGORIES, CATEGORY_LABELS, CONDITIONS, type ToolCategory, type ToolCondition } from "./categories";
 import { QueryView } from "./QueryView";
+import { ListSkeleton } from "./Skeletons";
+import { useToast } from "../Toast";
 import type { Listing } from "./types";
 import {
+  ConfirmDialog,
   ConditionBadge,
   EmptyState,
   ErrorNotice,
@@ -29,11 +32,13 @@ export function MyListings() {
   const createTool = useMutation(api.tools.create);
   const updateTool = useMutation(api.tools.update);
   const removeTool = useMutation(api.tools.remove);
+  const { showToast } = useToast();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<Listing["_id"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Listing | null>(null);
 
   function updateField<Key extends keyof typeof form>(
     key: Key,
@@ -74,9 +79,11 @@ export function MyListings() {
       if (editingId) {
         await updateTool({ toolId: editingId, ...form });
         cancelEdit();
+        showToast("Listing updated.");
       } else {
         await createTool(form);
         setForm(EMPTY_FORM);
+        showToast("Tool listed.");
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -85,15 +92,17 @@ export function MyListings() {
     }
   }
 
-  async function handleDelete(tool: Listing) {
-    if (!window.confirm(`Delete "${tool.name}"? This cannot be undone.`)) {
-      return;
-    }
+  async function confirmDelete() {
+    if (!pendingDelete) return;
 
+    const tool = pendingDelete;
+    setPendingDelete(null);
     setError(null);
+
     try {
       await removeTool({ toolId: tool._id });
       if (editingId === tool._id) cancelEdit();
+      showToast("Listing removed.");
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -193,7 +202,13 @@ export function MyListings() {
             />
           </div>
 
-          {error && <ErrorNotice title="Couldn't save tool" message={error} />}
+          {error && (
+            <ErrorNotice
+              title="Couldn't save tool"
+              message={error}
+              onDismiss={() => setError(null)}
+            />
+          )}
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -227,6 +242,7 @@ export function MyListings() {
           state={tools}
           loading="Loading your listings..."
           errorTitle="Couldn't load your listings"
+          skeleton={<ListSkeleton />}
         >
           {(items) =>
             items.length === 0 ? (
@@ -263,7 +279,7 @@ export function MyListings() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(tool)}
+                        onClick={() => setPendingDelete(tool)}
                         className="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50"
                       >
                         Delete
@@ -276,6 +292,19 @@ export function MyListings() {
           }
         </QueryView>
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Remove listing?"
+        message={
+          pendingDelete
+            ? `Remove "${pendingDelete.name}"? This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Remove listing"
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </section>
   );
 }

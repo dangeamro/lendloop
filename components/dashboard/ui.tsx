@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useId } from "react";
+
 export function cx(...values: Array<string | false | null | undefined>): string {
   return values.filter(Boolean).join(" ");
 }
@@ -41,11 +45,118 @@ export function EmptyState({ title, message }: { title: string; message: string 
   );
 }
 
-export function ErrorNotice({ title, message }: { title: string; message: string }) {
+type ErrorNoticeProps = {
+  title: string;
+  message: string;
+  onDismiss?: () => void;
+};
+
+export function ErrorNotice({
+  title,
+  message,
+  onDismiss,
+}: ErrorNoticeProps) {
   return (
-    <div role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">
-      <p className="font-medium">{title}</p>
-      <p className="mt-1 break-words">{message}</p>
+    <div
+      role="alert"
+      className={`rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 ${
+        onDismiss ? "pr-12" : ""
+      }`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-medium">{title}</p>
+          <p className="mt-1 break-words">{message}</p>
+        </div>
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss error"
+            className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100"
+          >
+            Dismiss
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type ConfirmDialogProps = {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  busy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onCancel();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onCancel]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/50 p-4 sm:items-center"
+      onClick={onCancel}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id={titleId} className="text-lg font-semibold text-zinc-900">
+          {title}
+        </h2>
+        <p id={descriptionId} className="mt-2 text-sm text-zinc-600">
+          {message}
+        </p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50"
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busy ? "Working..." : confirmLabel}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

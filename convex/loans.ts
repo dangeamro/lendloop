@@ -9,6 +9,7 @@ import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 import { requireAdmin, requireUser } from "./lib/rbac";
 import { signPayload } from "./lib/hmac";
+import { hasDateConflict, validateLoanDateRange } from "./lib/validation";
 
 export const requestBorrow = mutation({
   args: {
@@ -26,8 +27,19 @@ export const requestBorrow = mutation({
     if (tool.status !== "available") {
       throw new ConvexError("This tool is currently borrowed.");
     }
-    if (args.endDate < args.startDate) {
-      throw new ConvexError("End date must be on or after start date.");
+
+    const dateRange = validateLoanDateRange(args.startDate, args.endDate);
+    if (!dateRange.ok) throw new ConvexError(dateRange.error);
+
+    const existingLoans = await ctx.db
+      .query("loans")
+      .withIndex("by_tool", (q) => q.eq("toolId", args.toolId))
+      .collect();
+
+    if (hasDateConflict(args.startDate, args.endDate, existingLoans)) {
+      throw new ConvexError(
+        "That tool is already reserved for the selected dates."
+      );
     }
 
     const now = Date.now();

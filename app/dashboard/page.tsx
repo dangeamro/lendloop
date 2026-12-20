@@ -8,6 +8,7 @@ import { AdminPanel } from "@/components/dashboard/AdminPanel";
 import { BrowseTools } from "@/components/dashboard/BrowseTools";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardTabs, type Tab } from "@/components/dashboard/DashboardTabs";
+import { DashboardSkeleton } from "@/components/dashboard/Skeletons";
 import { IncomingRequests } from "@/components/dashboard/IncomingRequests";
 import { MyListings } from "@/components/dashboard/MyListings";
 import { MyRequests } from "@/components/dashboard/MyRequests";
@@ -21,11 +22,7 @@ function Dashboard() {
   const [tab, setTab] = useState<Tab>("browse");
 
   if (me.status === "pending") {
-    return (
-      <main className="mx-auto max-w-6xl px-6 py-16">
-        <p className="text-sm text-zinc-500">Loading your dashboard...</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (me.status === "error") {
@@ -92,11 +89,7 @@ export default function DashboardPage() {
   const { isSignedIn, isLoaded } = useAuth();
 
   if (!isLoaded) {
-    return (
-      <main className="mx-auto max-w-6xl px-6 py-16">
-        <p className="text-sm text-zinc-500">Loading...</p>
-      </main>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (!isSignedIn) {

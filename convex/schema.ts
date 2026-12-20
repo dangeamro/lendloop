@@ -1,14 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const TOOL_CATEGORIES = [
-  "power_tools",
-  "garden",
-  "kitchen",
-  "camping",
-  "automotive",
-  "other",
-] as const;
+export { TOOL_CATEGORIES } from "./lib/categories";
 
 export default defineSchema({
   users: defineTable({

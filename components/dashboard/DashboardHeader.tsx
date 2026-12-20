@@ -13,11 +13,11 @@ export function DashboardHeader({
 }) {
   return (
     <header className="border-b border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="text-lg font-semibold tracking-tight text-zinc-900"
+            className="whitespace-nowrap text-lg font-semibold tracking-tight text-zinc-900"
           >
             LendLoop
           </Link>
@@ -34,7 +34,9 @@ export function DashboardHeader({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-zinc-600 sm:block">{name}</span>
+          <span className="hidden max-w-[12rem] truncate text-sm text-zinc-600 sm:block">
+            {name}
+          </span>
           <UserButton />
         </div>
       </div>

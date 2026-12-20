@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "convex/react";
+import { CardsSkeleton } from "./Skeletons";
 import { ErrorNotice } from "./ui";
 
 export function QueryView<T>({
@@ -9,14 +10,20 @@ export function QueryView<T>({
   children,
   loading = "Loading...",
   errorTitle = "Couldn't load data",
+  skeleton,
 }: {
   state: UseQueryResult<T>;
   children: (data: T) => ReactNode;
   loading?: string;
   errorTitle?: string;
+  skeleton?: ReactNode;
 }) {
   if (state.status === "pending") {
-    return <p className="text-sm text-zinc-500">{loading}</p>;
+    return (
+      <div aria-busy="true" aria-live="polite" aria-label={loading}>
+        {skeleton ?? <CardsSkeleton />}
+      </div>
+    );
   }
 
   if (state.status === "error") {

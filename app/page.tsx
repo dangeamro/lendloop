@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { SignInButton, UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
+import { CardsSkeleton } from "@/components/dashboard/Skeletons";
 
 export default function HomePage() {
   const { isSignedIn } = useAuth();
@@ -11,7 +12,7 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
-      <header className="flex items-center justify-between border-b border-zinc-200 pb-6">
+      <header className="flex flex-col gap-3 border-b border-zinc-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">LendLoop</h1>
           <p className="mt-1 text-zinc-600">
@@ -49,7 +50,9 @@ export default function HomePage() {
         </div>
 
         {publicTools === undefined ? (
-          <p className="mt-6 text-sm text-zinc-500">Loading tools...</p>
+          <div className="mt-6">
+            <CardsSkeleton />
+          </div>
         ) : publicTools.length === 0 ? (
           <div className="mt-6 rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
             No tools listed yet. Sign in to list the first tool in your neighborhood!

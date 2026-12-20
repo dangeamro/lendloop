@@ -9,8 +9,11 @@
  */
 
 import type * as http from "../http.js";
+import type * as lib_categories from "../lib/categories.js";
 import type * as lib_hmac from "../lib/hmac.js";
+import type * as lib_publicTools from "../lib/publicTools.js";
 import type * as lib_rbac from "../lib/rbac.js";
+import type * as lib_validation from "../lib/validation.js";
 import type * as loans from "../loans.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
@@ -23,8 +26,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   http: typeof http;
+  "lib/categories": typeof lib_categories;
   "lib/hmac": typeof lib_hmac;
+  "lib/publicTools": typeof lib_publicTools;
   "lib/rbac": typeof lib_rbac;
+  "lib/validation": typeof lib_validation;
   loans: typeof loans;
   tools: typeof tools;
   users: typeof users;

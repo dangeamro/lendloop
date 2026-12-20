@@ -26,7 +26,7 @@ export function DashboardTabs({
       aria-label="Dashboard sections"
       className="overflow-x-auto border-b border-zinc-200 bg-white"
     >
-      <div className="mx-auto flex max-w-6xl gap-1 px-6">
+      <div className="mx-auto flex max-w-6xl snap-x gap-1 px-4 sm:px-6">
         {TABS.filter((tab) => !tab.adminOnly || showAdmin).map((tab) => (
           <button
             key={tab.id}
@@ -34,7 +34,7 @@ export function DashboardTabs({
             onClick={() => onChange(tab.id)}
             aria-current={value === tab.id ? "page" : undefined}
             className={cx(
-              "whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors",
+              "whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors snap-start sm:px-4",
               value === tab.id
                 ? "border-zinc-900 text-zinc-900"
                 : "border-transparent text-zinc-600 hover:text-zinc-900"
