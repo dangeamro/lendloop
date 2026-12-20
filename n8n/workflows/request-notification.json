@@ -1,0 +1,152 @@
+{
+  "name": "LendLoop Request Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "request-notification",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-600, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require(\"crypto\");\n\nconst item = $input.first();\nconst secret = $env.WEBHOOK_SECRET;\nconst signature = item.json.headers?.[\"x-lendloop-signature\"];\n\nif (!secret) {\n  throw new Error(\"WEBHOOK_SECRET is not configured.\");\n}\n\nif (!signature) {\n  return [{ json: { valid: false, reason: \"missing_signature\" } }];\n}\n\nconst rawBody = await this.helpers.getBinaryDataBuffer(0, \"data\");\nconst expected = crypto\n  .createHmac(\"sha256\", secret)\n  .update(rawBody)\n  .digest(\"hex\");\nconst expectedBuffer = Buffer.from(expected);\nconst receivedBuffer = Buffer.from(String(signature).trim().toLowerCase());\nconst valid =\n  expectedBuffer.length === receivedBuffer.length &&\n  crypto.timingSafeEqual(expectedBuffer, receivedBuffer);\n\nreturn [\n  {\n    json: {\n      valid,\n      reason: valid ? \"ok\" : \"invalid_signature\",\n      body: item.json.body,\n    },\n  },\n];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Signature Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-360, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1b2c3d4-0003-4000-8000-000000000003",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Mock Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-120, -120],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payload = $input.first().json.body ?? {};\nconst data = payload.data ?? payload;\n\nconst notification = {\n  toolName: data.toolName ?? \"Unknown tool\",\n  status: data.status ?? \"unknown\",\n  recipientName: data.recipientName ?? \"Neighbor\",\n  recipientEmail: data.recipientEmail ?? \"\",\n};\n\nconsole.log(\"LendLoop notification\", JSON.stringify(notification));\n\nreturn [{ json: notification }];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.2,
+      "position": [120, -120],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ ok: true, toolName: $json.toolName, status: $json.status }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.2,
+      "position": [120, 120],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ error: \"Invalid signature\" }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC Signature": {
+      "main": [
+        [
+          {
+            "node": "Signature Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Valid?": {
+      "main": [
+        [
+          {
+            "node": "Mock Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Notification": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
